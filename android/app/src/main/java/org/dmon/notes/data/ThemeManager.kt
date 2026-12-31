@@ -82,36 +82,50 @@ object ThemeManager {
         }
     }
 
+    fun fromJsonString(raw: String): DmonPalette? {
+        return try {
+            fromJsonObject(JSONObject(raw))
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    fun fromJsonObject(root: JSONObject): DmonPalette? {
+        return try {
+            val colors = root.optJSONObject("colors") ?: return null
+            val id = root.optString("id", "desktop")
+            DmonPalette(
+                id = id,
+                name = root.optString("name", id),
+                isLight = root.optString("mode", "dark") == "light",
+                bg0 = parseColor(colors.optString("bg0"), 0xFF090B0E),
+                bg1 = parseColor(colors.optString("bg1"), 0xFF101419),
+                surface = parseColor(colors.optString("surface"), 0xFF181D24),
+                elevated = parseColor(colors.optString("elevated"), 0xFF222831),
+                border = parseColor(colors.optString("border"), 0xFF2A323C),
+                fg = parseColor(colors.optString("fg"), 0xFFF4F6F8),
+                fg2 = parseColor(colors.optString("fg2"), 0xFFA4ADB8),
+                fg3 = parseColor(colors.optString("fg3"), 0xFF9AA1AA),
+                accent = parseColor(colors.optString("accent"), 0xFFB8F53D),
+                onAccent = parseColor(colors.optString("on_accent"), 0xFF0B1003),
+                success = parseColor(colors.optString("success"), 0xFF48D597),
+                warning = parseColor(colors.optString("warning"), 0xFFF5C451),
+                error = parseColor(colors.optString("error"), 0xFFF87171),
+                info = parseColor(colors.optString("info"), 0xFF79AAFF),
+                magenta = parseColor(colors.optString("magenta"), 0xFFC49BFF),
+                cyan = parseColor(colors.optString("cyan"), 0xFF5FD7E6)
+            )
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
     fun loadThemes(context: Context): List<DmonPalette> {
         val list = mutableListOf<DmonPalette>()
         for (id in themeOrder) {
             try {
                 val raw = context.assets.open("$id.json").bufferedReader().use { it.readText() }
-                val root = JSONObject(raw)
-                val colors = root.getJSONObject("colors")
-                list.add(
-                    DmonPalette(
-                        id = root.optString("id", id),
-                        name = root.optString("name", id),
-                        isLight = root.optString("mode", "dark") == "light",
-                        bg0 = parseColor(colors.optString("bg0"), 0xFF090B0E),
-                        bg1 = parseColor(colors.optString("bg1"), 0xFF101419),
-                        surface = parseColor(colors.optString("surface"), 0xFF181D24),
-                        elevated = parseColor(colors.optString("elevated"), 0xFF222831),
-                        border = parseColor(colors.optString("border"), 0xFF2A323C),
-                        fg = parseColor(colors.optString("fg"), 0xFFF4F6F8),
-                        fg2 = parseColor(colors.optString("fg2"), 0xFFA4ADB8),
-                        fg3 = parseColor(colors.optString("fg3"), 0xFF9AA1AA),
-                        accent = parseColor(colors.optString("accent"), 0xFFB8F53D),
-                        onAccent = parseColor(colors.optString("on_accent"), 0xFF0B1003),
-                        success = parseColor(colors.optString("success"), 0xFF48D597),
-                        warning = parseColor(colors.optString("warning"), 0xFFF5C451),
-                        error = parseColor(colors.optString("error"), 0xFFF87171),
-                        info = parseColor(colors.optString("info"), 0xFF79AAFF),
-                        magenta = parseColor(colors.optString("magenta"), 0xFFC49BFF),
-                        cyan = parseColor(colors.optString("cyan"), 0xFF5FD7E6)
-                    )
-                )
+                fromJsonString(raw)?.let { list.add(it) }
             } catch (_: Throwable) {
             }
         }

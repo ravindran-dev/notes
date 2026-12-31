@@ -37,6 +37,14 @@ class NoteStore(context: Context) {
         get() = prefs.getString("themeId", "void") ?: "void"
         set(value) = prefs.edit().putString("themeId", value).apply()
 
+    var matchPcTheme: Boolean
+        get() = prefs.getBoolean("matchPcTheme", true)
+        set(value) = prefs.edit().putBoolean("matchPcTheme", value).apply()
+
+    var syncedThemeJson: String
+        get() = prefs.getString("syncedThemeJson", "") ?: ""
+        set(value) = prefs.edit().putString("syncedThemeJson", value).apply()
+
     var syncHost: String
         get() = prefs.getString("syncHost", "") ?: ""
         set(value) = prefs.edit().putString("syncHost", value.trim()).apply()

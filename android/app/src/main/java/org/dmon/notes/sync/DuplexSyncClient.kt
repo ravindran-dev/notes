@@ -36,13 +36,14 @@ data class SyncState(
     val statusText: String = "Offline",
     val error: String = "",
     val lastSyncAt: Long = 0L,
-    val discovered: List<DiscoveredHost> = emptyList()
+    val discovered: List<DiscoveredHost> = emptyList(),
+    val syncedThemeJson: String = ""
 )
 
 class DuplexSyncClient(private val store: NoteStore) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val gson = Gson()
-    private val _state = MutableStateFlow(SyncState())
+    private val _state = MutableStateFlow(SyncState(syncedThemeJson = store.syncedThemeJson))
     val state: StateFlow<SyncState> = _state.asStateFlow()
 
     @Volatile private var socket: Socket? = null
@@ -237,14 +238,24 @@ class DuplexSyncClient(private val store: NoteStore) {
                 obj.getAsJsonObject("snapshot")?.let { snap ->
                     store.mergePayload(store.parseJson(snap))
                 }
+                val themeRaw = obj.getAsJsonObject("theme")?.toString() ?: ""
+                if (themeRaw.isNotEmpty()) {
+                    store.syncedThemeJson = themeRaw
+                }
                 _state.value = _state.value.copy(
                     connected = true,
                     connecting = false,
                     peerName = peer,
                     statusText = "Live · $peer",
                     error = "",
-                    lastSyncAt = System.currentTimeMillis()
+                    lastSyncAt = System.currentTimeMillis(),
+                    syncedThemeJson = if (themeRaw.isNotEmpty()) themeRaw else _state.value.syncedThemeJson
                 )
+            }
+            "theme" -> {
+                val themeRaw = obj.getAsJsonObject("theme")?.toString() ?: return
+                store.syncedThemeJson = themeRaw
+                _state.value = _state.value.copy(syncedThemeJson = themeRaw)
             }
             "error" -> {
                 val err = obj.get("message")?.asString ?: "Sync error"

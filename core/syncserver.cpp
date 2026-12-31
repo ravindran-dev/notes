@@ -56,6 +56,13 @@ SyncServer::SyncServer(NoteStore *store, QObject *parent)
         msg.insert(QStringLiteral("data"), m_store->toJsonObject());
         broadcastDuplex(msg);
     });
+    // Push live Dmon desktop theme changes immediately to connected phones!
+    connect(m_store, &NoteStore::themeChanged, this, [this] {
+        QJsonObject msg;
+        msg.insert(QStringLiteral("type"), QStringLiteral("theme"));
+        msg.insert(QStringLiteral("theme"), QJsonObject::fromVariantMap(m_store->theme()));
+        broadcastDuplex(msg);
+    });
 }
 
 SyncServer::~SyncServer()
@@ -201,6 +208,7 @@ void SyncServer::processDuplexMessage(QTcpSocket *socket, Peer &peer, const QJso
         welcome.insert(QStringLiteral("deviceId"), m_store->deviceId());
         welcome.insert(QStringLiteral("deviceName"), m_store->deviceName());
         welcome.insert(QStringLiteral("snapshot"), m_store->toJsonObject());
+        welcome.insert(QStringLiteral("theme"), QJsonObject::fromVariantMap(m_store->theme()));
         sendDuplex(socket, welcome);
 
         // If client sent its initial snapshot right in hello, merge & push back deltas immediately!
