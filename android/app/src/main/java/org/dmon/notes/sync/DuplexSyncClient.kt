@@ -132,14 +132,25 @@ class DuplexSyncClient(private val store: NoteStore) {
     }
 
     fun connect(host: String = store.syncHost, port: Int = store.syncPort, pin: String = store.syncPin) {
-        val cleanHost = host.trim()
+        var cleanHost = host.trim()
+            .removePrefix("http://")
+            .removePrefix("https://")
+            .trimEnd('/')
+        var resolvedPort = port
+        if (cleanHost.contains(':')) {
+            val parts = cleanHost.split(':')
+            if (parts.size == 2) {
+                cleanHost = parts[0].trim()
+                parts[1].trim().toIntOrNull()?.let { resolvedPort = it }
+            }
+        }
         val cleanPin = pin.trim()
         if (cleanHost.isEmpty() || cleanPin.isEmpty()) {
             _state.value = _state.value.copy(error = "Enter desktop IP and 6-digit PIN.", statusText = "Offline")
             return
         }
         store.syncHost = cleanHost
-        store.syncPort = port
+        store.syncPort = resolvedPort
         store.syncPin = cleanPin
         store.autoConnect = true
         shouldRun = true
@@ -148,11 +159,11 @@ class DuplexSyncClient(private val store: NoteStore) {
             var backoffMs = 1500L
             while (isActive && shouldRun) {
                 try {
-                    _state.value = _state.value.copy(connecting = true, error = "", statusText = "Connecting to $cleanHost…")
+                    _state.value = _state.value.copy(connecting = true, error = "", statusText = "Connecting to $cleanHost:$resolvedPort…")
                     val s = Socket()
                     s.tcpNoDelay = true
                     s.keepAlive = true
-                    s.connect(InetSocketAddress(cleanHost, port), 5000)
+                    s.connect(InetSocketAddress(cleanHost, resolvedPort), 5000)
                     val w = BufferedWriter(OutputStreamWriter(s.getOutputStream(), Charsets.UTF_8))
                     val r = BufferedReader(InputStreamReader(s.getInputStream(), Charsets.UTF_8))
                     socket = s
