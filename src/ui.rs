@@ -47,8 +47,10 @@ struct App {
     cal_box: gtk::Box,
     nav_box: gtk::Box,
     sync_pill: gtk::Box,
+    sync_dot: gtk::Box,
     sync_label: gtk::Label,
     content_box: gtk::Box,
+    last_cols: Cell<usize>,
     toast_bar: gtk::Box,
     toast_label: gtk::Label,
     undo_btn: gtk::Button,
@@ -98,10 +100,13 @@ impl App {
         let live = self.hub.is_live();
         self.sync_label.set_text(&status);
         let ctx = self.sync_pill.style_context();
+        let dctx = self.sync_dot.style_context();
         if live {
             ctx.add_class("live");
+            dctx.add_class("live");
         } else {
             ctx.remove_class("live");
+            dctx.remove_class("live");
         }
     }
 
@@ -166,8 +171,7 @@ impl App {
             let col = (idx % 7) as i32;
             let iso = format!("{y:04}-{m:02}-{day:02}");
             let has = counts.get(&iso).copied().unwrap_or(0) > 0;
-            let caption = if has { format!("{day}·") } else { format!("{day}") };
-            let b = btn(&caption, &["cal-day"]);
+            let b = btn(&format!("{day}"), &["cal-day"]);
             if iso == today {
                 b.style_context().add_class("today");
             }
@@ -531,8 +535,13 @@ impl App {
             let items = groups.remove(&h).unwrap_or_default();
             if !matches!(mode, ViewMode::Heading(_)) {
                 let ghead = hbox(8);
-                ghead.set_margin_top(8);
-                ghead.pack_start(&label(&format!("# {h} ({})", items.len()), &["heading-title"], 0.0), false, false, 0);
+                ghead.set_margin_top(6);
+                ghead.pack_start(&label(&format!("# {h}  ({})", items.len()), &["heading-title"], 0.0), false, false, 0);
+                let rule = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+                rule.style_context().add_class("section-rule");
+                rule.set_valign(gtk::Align::Center);
+                rule.set_hexpand(true);
+                ghead.pack_start(&rule, true, true, 0);
                 let add_under = btn("+", &["icon-btn"]);
                 {
                     let (app, h_name, d) = (self.clone(), h.clone(), sel_date.clone());
@@ -561,9 +570,9 @@ impl App {
 
             let grid = gtk::Grid::new();
             grid.set_column_homogeneous(true);
-            grid.set_column_spacing(12);
-            grid.set_row_spacing(12);
-            let cols = 2;
+            grid.set_column_spacing(10);
+            grid.set_row_spacing(10);
+            let cols = self.last_cols.get().max(1);
             let count = items.len();
             for (idx, note) in items.into_iter().enumerate() {
                 let card = self.build_card(note);
@@ -572,8 +581,7 @@ impl App {
                 card.set_valign(gtk::Align::Fill);
                 grid.attach(&card, (idx % cols) as i32, (idx / cols) as i32, 1, 1);
             }
-            // Keep single-card rows aligned to column 1 instead of stretching full width
-            if count % cols == 1 {
+            if cols == 2 && count % cols == 1 {
                 let spacer = gtk::Box::new(gtk::Orientation::Horizontal, 0);
                 spacer.set_hexpand(true);
                 grid.attach(&spacer, 1, (count / cols) as i32, 1, 1);
@@ -606,11 +614,17 @@ impl App {
         if !note.title.is_empty() {
             let t = label(&note.title, &["note-title"], 0.0);
             t.set_line_wrap(true);
+            t.set_line_wrap_mode(gtk::pango::WrapMode::WordChar);
+            t.set_max_width_chars(1);
+            t.set_hexpand(true);
             card.pack_start(&t, false, false, 0);
         }
         if !note.body.is_empty() {
             let b = label(&note.body, &["note-body"], 0.0);
             b.set_line_wrap(true);
+            b.set_line_wrap_mode(gtk::pango::WrapMode::WordChar);
+            b.set_max_width_chars(1);
+            b.set_hexpand(true);
             card.pack_start(&b, false, false, 0);
         }
 
@@ -703,14 +717,20 @@ impl App {
             card.pack_start(&cbox, false, false, 0);
         }
 
+        // Compact crisp icon action bar so cards NEVER overflow horizontally!
         let actions = hbox(2);
-        let edit = btn("Edit", &["icon-btn"]);
-        let pin = btn(if note.pinned { "Unpin" } else { "Pin" }, &["icon-btn"]);
-        let popout = btn("↗", &["icon-btn"]);
+        let edit = btn("\u{F03EB}", &["icon-btn"]);
+        edit.set_tooltip_text(Some("Edit note"));
+        let pin = btn("\u{F0403}", if note.pinned { &["icon-btn", "pinned-on"] } else { &["icon-btn"] });
+        pin.set_tooltip_text(Some(if note.pinned { "Unpin" } else { "Pin" }));
+        let popout = btn("\u{F03CC}", &["icon-btn"]);
         popout.set_tooltip_text(Some("Float sticky note"));
-        let copy = btn("Copy", &["icon-btn"]);
-        let arch = btn(if note.archived { "Restore" } else { "Archive" }, &["icon-btn"]);
-        let del = btn("Delete", &["icon-btn", "danger"]);
+        let copy = btn("\u{F018F}", &["icon-btn"]);
+        copy.set_tooltip_text(Some("Copy text"));
+        let arch = btn(if note.archived { "\u{F091B}" } else { "\u{F003C}" }, &["icon-btn"]);
+        arch.set_tooltip_text(Some(if note.archived { "Restore" } else { "Archive" }));
+        let del = btn("\u{F01B4}", &["icon-btn", "danger"]);
+        del.set_tooltip_text(Some("Delete"));
         {
             let (app, n) = (self.clone(), note.clone());
             edit.connect_clicked(move |_| app.open_editor(n.clone()));
@@ -1185,9 +1205,9 @@ pub fn launch(start_date: Option<String>) {
         let root = hbox(0);
 
         // Sidebar
-        let sidebar = vbox(12);
+        let sidebar = vbox(10);
         sidebar.style_context().add_class("sidebar");
-        sidebar.set_size_request(252, -1);
+        sidebar.set_size_request(224, -1);
 
         let brand = hbox(10);
         let logo_area = gtk::DrawingArea::new();
@@ -1206,9 +1226,14 @@ pub fn launch(start_date: Option<String>) {
         nav_scroll.add(&nav_box);
         sidebar.pack_start(&nav_scroll, true, true, 0);
 
-        let sync_pill = hbox(6);
+        let sync_pill = hbox(8);
         sync_pill.style_context().add_class("sync-pill");
+        let sync_dot = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+        sync_dot.style_context().add_class("status-dot");
+        sync_dot.set_valign(gtk::Align::Center);
         let sync_label = label("Starting…", &["muted"], 0.0);
+        sync_label.set_ellipsize(gtk::pango::EllipsizeMode::End);
+        sync_pill.pack_start(&sync_dot, false, false, 0);
         sync_pill.pack_start(&sync_label, true, true, 0);
         let sync_btn = gtk::EventBox::new();
         sync_btn.add(&sync_pill);
@@ -1216,23 +1241,26 @@ pub fn launch(start_date: Option<String>) {
 
         // Main panel
         let main_col = vbox(0);
+        main_col.set_hexpand(true);
         let top_bar = hbox(10);
         top_bar.set_border_width(14);
         let search_entry = gtk::SearchEntry::new();
         search_entry.set_placeholder_text(Some("Search notes…"));
-        search_entry.set_width_chars(24);
+        search_entry.set_hexpand(true);
         let new_btn = btn("+ New note", &["primary"]);
-        top_bar.pack_start(&search_entry, false, false, 0);
+        top_bar.pack_start(&search_entry, true, true, 0);
         top_bar.pack_end(&new_btn, false, false, 0);
         main_col.pack_start(&top_bar, false, false, 0);
 
         let overlay = gtk::Overlay::new();
         let content_scroll = gtk::ScrolledWindow::new(None::<&gtk::Adjustment>, None::<&gtk::Adjustment>);
         content_scroll.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
-        let content_box = vbox(14);
-        content_box.set_margin_start(22);
-        content_box.set_margin_end(22);
-        content_box.set_margin_bottom(32);
+        content_scroll.set_hexpand(true);
+        let content_box = vbox(12);
+        content_box.set_hexpand(true);
+        content_box.set_margin_start(18);
+        content_box.set_margin_end(18);
+        content_box.set_margin_bottom(28);
         content_scroll.add(&content_box);
         overlay.add(&content_scroll);
 
@@ -1276,8 +1304,10 @@ pub fn launch(start_date: Option<String>) {
             cal_box,
             nav_box,
             sync_pill,
+            sync_dot,
             sync_label,
             content_box,
+            last_cols: Cell::new(2),
             toast_bar,
             toast_label,
             undo_btn: undo_btn.clone(),
@@ -1342,6 +1372,19 @@ pub fn launch(start_date: Option<String>) {
                     app.hub.broadcast_patch(&restored);
                     app.toast_bar.set_visible(false);
                     app.refresh_all();
+                }
+            });
+        }
+
+        // Responsive 1-col / 2-col layout based on actual window width (never clips on the right!)
+        {
+            let weak = Rc::downgrade(&state);
+            content_scroll.connect_size_allocate(move |_, alloc| {
+                let Some(app) = weak.upgrade() else { return };
+                let want = if alloc.width() >= 580 { 2 } else { 1 };
+                if app.last_cols.get() != want {
+                    app.last_cols.set(want);
+                    app.render_content();
                 }
             });
         }

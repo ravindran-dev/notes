@@ -125,47 +125,51 @@ impl Theme {
             r#"
 * { font-family: "JetBrainsMono Nerd Font", "JetBrains Mono", monospace; }
 window, .notes-window { background-color: @bg0; color: @fg; }
-.sidebar { background-color: @bg1; border-right: 1px solid @border; padding: 14px; }
-.brand-title { font-size: 15px; font-weight: 700; color: @fg; }
-.page-title { font-size: 26px; font-weight: 700; color: @fg; }
-.page-sub { font-size: 12.5px; color: @fg3; }
-.section-label { font-size: 10.5px; font-weight: 700; color: @fg3; letter-spacing: 1px; }
-.heading-title { font-size: 14px; font-weight: 700; color: @fg; }
-.muted { color: @fg3; font-size: 11.5px; }
-.secondary { color: @fg2; font-size: 12.5px; }
+.sidebar { background-color: @bg1; border-right: 1px solid @border; padding: 12px; }
+.brand-title { font-size: 14.5px; font-weight: 700; color: @fg; }
+.page-title { font-size: 24px; font-weight: 700; color: @fg; }
+.page-sub { font-size: 12px; color: @fg3; }
+.section-label { font-size: 10px; font-weight: 700; color: @fg3; letter-spacing: 1px; }
+.heading-title { font-size: 13.5px; font-weight: 700; color: @fg; }
+.muted { color: @fg3; font-size: 11px; }
+.secondary { color: @fg2; font-size: 12px; }
 .accent-text { color: @accent; font-weight: 700; }
 .danger-text { color: @error; }
 .warn-text { color: @warning; font-weight: 700; }
+.section-rule { background-color: @border; min-height: 1px; }
+.status-dot { background-color: @info; border-radius: 999px; min-width: 7px; min-height: 7px; }
+.status-dot.live { background-color: @accent; }
 
 .cal-card, .surface-card {
   background-color: @surface;
   border: 1px solid @border;
   border-radius: 14px;
-  padding: 12px;
+  padding: 10px;
 }
 .sticky-card {
   background-color: @surface;
   border: 1px solid @border;
-  border-radius: 16px;
-  padding: 14px;
+  border-radius: 14px;
+  padding: 12px 14px 8px 14px;
 }
-.sticky-card.pinned { border: 1.5px solid alpha(@accent, 0.65); }
-.sticky-card.tint-lime { border-left: 4px solid @accent; background-color: mix(@surface, @accent, 0.06); }
-.sticky-card.tint-blue { border-left: 4px solid @info; background-color: mix(@surface, @info, 0.06); }
-.sticky-card.tint-amber { border-left: 4px solid @warning; background-color: mix(@surface, @warning, 0.06); }
-.sticky-card.tint-mint { border-left: 4px solid @success; background-color: mix(@surface, @success, 0.06); }
-.sticky-card.tint-rose { border-left: 4px solid @error; background-color: mix(@surface, @error, 0.06); }
-.sticky-card.tint-violet { border-left: 4px solid @magenta; background-color: mix(@surface, @magenta, 0.06); }
-.sticky-card.tint-cyan { border-left: 4px solid @cyan; background-color: mix(@surface, @cyan, 0.06); }
+.sticky-card:hover { border-color: alpha(@accent, 0.55); }
+.sticky-card.pinned { border: 1.2px solid alpha(@accent, 0.55); }
+.sticky-card.tint-lime { border-color: alpha(@accent, 0.42); background-color: mix(@surface, @accent, 0.06); }
+.sticky-card.tint-blue { border-color: alpha(@info, 0.42); background-color: mix(@surface, @info, 0.07); }
+.sticky-card.tint-amber { border-color: alpha(@warning, 0.42); background-color: mix(@surface, @warning, 0.07); }
+.sticky-card.tint-mint { border-color: alpha(@success, 0.42); background-color: mix(@surface, @success, 0.07); }
+.sticky-card.tint-rose { border-color: alpha(@error, 0.42); background-color: mix(@surface, @error, 0.07); }
+.sticky-card.tint-violet { border-color: alpha(@magenta, 0.42); background-color: mix(@surface, @magenta, 0.07); }
+.sticky-card.tint-cyan { border-color: alpha(@cyan, 0.42); background-color: mix(@surface, @cyan, 0.07); }
 
-.note-title { font-size: 14.5px; font-weight: 700; color: @fg; }
-.note-body { font-size: 12.5px; color: @fg2; }
+.note-title { font-size: 13.5px; font-weight: 700; color: @fg; }
+.note-body { font-size: 12px; color: @fg2; }
 .tag-pill {
   background-color: @elevated;
   border: 1px solid @border;
-  border-radius: 7px;
-  padding: 2px 8px;
-  font-size: 10.5px;
+  border-radius: 6px;
+  padding: 2px 7px;
+  font-size: 10px;
   font-weight: 700;
   color: @fg2;
 }
@@ -178,20 +182,20 @@ window, .notes-window { background-color: @bg0; color: @fg; }
 
 .quick-box {
   background-color: @surface;
-  border: 1.5px solid alpha(@accent, 0.65);
-  border-radius: 14px;
-  padding: 6px 10px;
+  border: 1.5px solid alpha(@accent, 0.72);
+  border-radius: 12px;
+  padding: 5px 8px;
 }
 entry, textview, textview text {
   background-color: @bg1;
   color: @fg;
   border: 1px solid @border;
-  border-radius: 10px;
-  padding: 6px 10px;
-  font-size: 13px;
+  border-radius: 9px;
+  padding: 5px 10px;
+  font-size: 12.5px;
 }
 entry:focus { border-color: @accent; }
-.quick-box entry { background-color: transparent; border: none; font-size: 13px; }
+.quick-box entry { background-color: transparent; border: none; font-size: 12.5px; }
 textview { padding: 4px; }
 
 button {
@@ -199,9 +203,9 @@ button {
   background-color: @surface;
   color: @fg;
   border: 1px solid @border;
-  border-radius: 10px;
-  padding: 5px 12px;
-  font-size: 12px;
+  border-radius: 9px;
+  padding: 5px 11px;
+  font-size: 11.5px;
   font-weight: 600;
   box-shadow: none;
   text-shadow: none;
@@ -218,7 +222,7 @@ button.nav {
   background-color: transparent;
   border-color: transparent;
   color: @fg2;
-  padding: 6px 10px;
+  padding: 5px 9px;
 }
 button.nav:hover { background-color: @elevated; color: @fg; }
 button.nav.active {
@@ -228,9 +232,9 @@ button.nav.active {
   font-weight: 700;
 }
 button.chip {
-  padding: 4px 11px;
-  font-size: 11.5px;
-  border-radius: 10px;
+  padding: 4px 10px;
+  font-size: 11px;
+  border-radius: 9px;
 }
 button.chip.active {
   background-color: alpha(@accent, 0.16);
@@ -240,27 +244,29 @@ button.chip.active {
 button.icon-btn {
   background-color: transparent;
   border-color: transparent;
-  color: @fg2;
-  padding: 4px 6px;
+  color: @fg3;
+  padding: 3px 5px;
   min-width: 26px;
   min-height: 26px;
+  font-size: 13px;
 }
 button.icon-btn:hover { background-color: @elevated; color: @fg; }
-button.danger:hover { color: @error; border-color: alpha(@error, 0.5); }
+button.icon-btn.pinned-on { color: @accent; background-color: alpha(@accent, 0.12); }
+button.danger:hover { color: @error; border-color: alpha(@error, 0.45); background-color: alpha(@error, 0.10); }
 button.cal-day {
   background-color: transparent;
   border: 1px solid transparent;
-  border-radius: 8px;
-  padding: 2px;
-  min-width: 26px;
-  min-height: 26px;
+  border-radius: 7px;
+  padding: 1px;
+  min-width: 24px;
+  min-height: 24px;
   font-size: 10.5px;
   color: @fg;
 }
 button.cal-day:hover { background-color: @elevated; }
 button.cal-day.today { border-color: @accent; color: @accent; font-weight: 700; }
 button.cal-day.selected { background-color: @accent; color: @on_accent; font-weight: 700; }
-button.cal-day.has-notes { font-weight: 700; }
+button.cal-day.has-notes { text-decoration: underline; font-weight: 700; }
 
 .sync-pill {
   background-color: @surface;
