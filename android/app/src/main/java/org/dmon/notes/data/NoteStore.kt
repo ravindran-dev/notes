@@ -65,6 +65,10 @@ class NoteStore(context: Context) {
         get() = prefs.getString("pairedDeviceId", "") ?: ""
         set(value) = prefs.edit().putString("pairedDeviceId", value.trim()).apply()
 
+    var hasPendingSync: Boolean
+        get() = prefs.getBoolean("hasPendingSync", false)
+        set(value) = prefs.edit().putBoolean("hasPendingSync", value).apply()
+
     private val _payload = MutableStateFlow(NotesPayload(deviceId = deviceId, deviceName = deviceName))
     val payload: StateFlow<NotesPayload> = _payload.asStateFlow()
 

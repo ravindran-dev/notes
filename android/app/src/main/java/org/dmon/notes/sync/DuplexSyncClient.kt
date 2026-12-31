@@ -62,10 +62,11 @@ class DuplexSyncClient(private val store: NoteStore) {
                 addProperty("msgId", UUID.randomUUID().toString())
                 add("note", gson.toJsonTree(note))
             }
-            if (!_state.value.connected && store.autoConnect && store.syncPin.isNotBlank()) {
-                wakeNow()
+            if (!_state.value.connected) {
+                store.hasPendingSync = true
+                if (store.autoConnect && store.syncPin.isNotBlank()) wakeNow()
             } else {
-                sendFrame(msg)
+                sendFrameOrQueue(msg)
             }
         }
         store.onLocalDelete = { id, deletedAt, deletedBy, deletedRev ->
@@ -77,10 +78,11 @@ class DuplexSyncClient(private val store: NoteStore) {
                 addProperty("deletedBy", deletedBy)
                 addProperty("deletedRev", deletedRev)
             }
-            if (!_state.value.connected && store.autoConnect && store.syncPin.isNotBlank()) {
-                wakeNow()
+            if (!_state.value.connected) {
+                store.hasPendingSync = true
+                if (store.autoConnect && store.syncPin.isNotBlank()) wakeNow()
             } else {
-                sendFrame(msg)
+                sendFrameOrQueue(msg)
             }
         }
         store.onLocalHeadings = { headings ->
@@ -90,25 +92,27 @@ class DuplexSyncClient(private val store: NoteStore) {
                 addProperty("msgId", UUID.randomUUID().toString())
                 add("headings", arr)
             }
-            if (!_state.value.connected && store.autoConnect && store.syncPin.isNotBlank()) {
-                wakeNow()
+            if (!_state.value.connected) {
+                store.hasPendingSync = true
+                if (store.autoConnect && store.syncPin.isNotBlank()) wakeNow()
             } else {
-                sendFrame(msg)
+                sendFrameOrQueue(msg)
             }
         }
     }
 
     /**
-     * Immediately wakes discovery and reconnects on Wi-Fi regain or app resume.
+     * Immediately wakes discovery and reconnects on Wi-Fi regain or app resume
+     * WITHOUT tearing down a connection that is already live or actively handshaking.
      */
     fun wakeNow() {
         if (!store.autoConnect) return
+        if (_state.value.connected || _state.value.connecting || connectionJob?.isActive == true) {
+            return
+        }
         if (store.syncHost.isNotBlank() && store.syncPin.isNotBlank()) {
-            if (!_state.value.connected) {
-                connect(store.syncHost, store.syncPort, store.syncPin)
-            }
-            // Always keep discovery warm in the background while disconnected so IP changes roam instantly.
-            if (!_state.value.connected) startDiscovery(continuous = true)
+            connect(store.syncHost, store.syncPort, store.syncPin)
+            startDiscovery(continuous = true)
         } else {
             startDiscovery(continuous = true)
         }
@@ -239,8 +243,9 @@ class DuplexSyncClient(private val store: NoteStore) {
                     val s = Socket()
                     s.tcpNoDelay = true
                     s.keepAlive = true
-                    s.soTimeout = 15000
-                    s.connect(InetSocketAddress(targetHost, targetPort), 2500)
+                    // Generous 90s read timeout (with 15s keepalive ping) avoids flapping on power save.
+                    s.soTimeout = 90000
+                    s.connect(InetSocketAddress(targetHost, targetPort), 3500)
                     val w = BufferedWriter(OutputStreamWriter(s.getOutputStream(), Charsets.UTF_8))
                     val r = BufferedReader(InputStreamReader(s.getInputStream(), Charsets.UTF_8))
                     socket = s
@@ -256,13 +261,13 @@ class DuplexSyncClient(private val store: NoteStore) {
                         add("snapshot", store.toJsonObject())
                     }
                     sendFrame(hello)
-                    backoffMs = 400L
+                    backoffMs = 800L
 
                     heartbeatJob?.cancel()
                     heartbeatJob = scope.launch {
                         while (isActive && s.isConnected && !s.isClosed) {
-                            delay(5000)
-                            sendFrame(JsonObject().apply { addProperty("type", "ping") })
+                            delay(15000)
+                            sendFrameOrQueue(JsonObject().apply { addProperty("type", "ping") })
                         }
                     }
 
@@ -288,7 +293,7 @@ class DuplexSyncClient(private val store: NoteStore) {
                 }
                 if (shouldRun) {
                     delay(backoffMs)
-                    backoffMs = (backoffMs * 2).coerceAtMost(3000L)
+                    backoffMs = (backoffMs * 2).coerceAtMost(6000L)
                 }
             }
         }
@@ -333,6 +338,11 @@ class DuplexSyncClient(private val store: NoteStore) {
                 discoveryJob?.cancel()
                 obj.getAsJsonObject("snapshot")?.let { snap ->
                     store.mergePayload(store.parseJson(snap))
+                }
+                // WhatsApp-style auto-flush: if anything changed offline, push full snapshot immediately.
+                if (store.hasPendingSync) {
+                    store.hasPendingSync = false
+                    requestResync()
                 }
                 val themeRaw = obj.getAsJsonObject("theme")?.toString() ?: ""
                 if (themeRaw.isNotEmpty()) {
@@ -389,6 +399,33 @@ class DuplexSyncClient(private val store: NoteStore) {
                 val hs = mutableListOf<String>()
                 obj.getAsJsonArray("headings")?.forEach { hs.add(it.asString) }
                 store.applyRemoteHeadings(hs)
+            }
+        }
+    }
+
+    private fun sendFrameOrQueue(obj: JsonObject) {
+        scope.launch {
+            val ok = synchronized(writeLock) {
+                try {
+                    val w = writer ?: return@synchronized false
+                    w.write(gson.toJson(obj))
+                    w.write("\n")
+                    w.flush()
+                    true
+                } catch (_: Throwable) {
+                    false
+                }
+            }
+            if (!ok) {
+                if (obj.get("type")?.asString != "ping") {
+                    store.hasPendingSync = true
+                }
+                closeSocket()
+                _state.value = _state.value.copy(
+                    connected = false,
+                    connecting = false,
+                    statusText = "Offline · queued"
+                )
             }
         }
     }

@@ -3,6 +3,7 @@
 //! + HTTP REST fallback + live theme broadcast.
 use crate::store::{Note, Store, atomic_write, data_dir, now_ms};
 use serde_json::{Value, json};
+use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{Shutdown, TcpListener, TcpStream, UdpSocket};
 use std::process::Command;
@@ -23,6 +24,7 @@ pub struct SyncHub {
     pub store: Arc<Mutex<Store>>,
     pub status: Arc<Mutex<String>>,
     peers: Arc<Mutex<Vec<Peer>>>,
+    last_notify: Arc<Mutex<HashMap<String, i64>>>,
     pub active_theme: Arc<Mutex<Value>>,
     pub dirty_ui: Arc<AtomicBool>,
     pub stop_flag: Arc<AtomicBool>,
@@ -36,6 +38,7 @@ impl SyncHub {
             store: Arc::new(Mutex::new(store)),
             status: Arc::new(Mutex::new("Off".into())),
             peers: Arc::new(Mutex::new(Vec::new())),
+            last_notify: Arc::new(Mutex::new(HashMap::new())),
             active_theme: Arc::new(Mutex::new(initial_theme)),
             dirty_ui: Arc::new(AtomicBool::new(false)),
             stop_flag: Arc::new(AtomicBool::new(false)),
@@ -223,7 +226,8 @@ impl SyncHub {
     }
 
     fn handle_client(self: &Arc<Self>, mut stream: TcpStream) {
-        let _ = stream.set_read_timeout(Some(Duration::from_secs(18)));
+        // Generous 90s read timeout prevents flapping during Android Wi-Fi power-save / Doze.
+        let _ = stream.set_read_timeout(Some(Duration::from_secs(90)));
         let mut first = [0u8; 1];
         if stream.peek(&mut first).is_err() {
             return;
@@ -291,7 +295,8 @@ impl SyncHub {
                         peers.push(Peer { device_id: peer_id.clone(), name: peer_name.clone(), stream: cloned });
                         drop(peers);
                         self.update_status();
-                        if !was_connected {
+                        // Debounce connect notification (at most once per 45s per device) to avoid flap spam.
+                        if !was_connected && self.should_notify(&format!("conn:{peer_id}"), 45_000) {
                             notify("Dmon Notes", &format!("Phone connected · {peer_name}"));
                         }
                     }
@@ -381,10 +386,33 @@ impl SyncHub {
             let removed = peers.len() < before;
             drop(peers);
             self.update_status();
+            // Wait 6s before notifying disconnect; if the phone roams/reconnects silently, stay quiet.
             if removed && !still_connected {
-                notify("Dmon Notes", &format!("Phone disconnected · {peer_name}"));
+                let hub_d = self.clone();
+                let pid = peer_id.clone();
+                let pname = peer_name.clone();
+                thread::spawn(move || {
+                    thread::sleep(Duration::from_secs(6));
+                    let reconnected = !pid.is_empty()
+                        && hub_d.peers.lock().unwrap().iter().any(|p| p.device_id == pid);
+                    if !reconnected && hub_d.should_notify(&format!("disc:{pid}"), 45_000) {
+                        notify("Dmon Notes", &format!("Phone disconnected · {pname}"));
+                    }
+                });
             }
         }
+    }
+
+    fn should_notify(&self, key: &str, cooldown_ms: i64) -> bool {
+        let now = now_ms();
+        let mut map = self.last_notify.lock().unwrap();
+        if let Some(prev) = map.get(key)
+            && now - *prev < cooldown_ms
+        {
+            return false;
+        }
+        map.insert(key.to_string(), now);
+        true
     }
 
     fn handle_http(self: &Arc<Self>, stream: &mut TcpStream) {
