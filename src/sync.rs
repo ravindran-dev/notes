@@ -5,6 +5,7 @@ use crate::store::{Note, Store, atomic_write, data_dir, now_ms};
 use serde_json::{Value, json};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{Shutdown, TcpListener, TcpStream, UdpSocket};
+use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -50,8 +51,19 @@ impl SyncHub {
         self.stop_flag.store(false, Ordering::SeqCst);
         let addr = format!("0.0.0.0:{port}");
         let Ok(listener) = TcpListener::bind(&addr) else {
-            *self.status.lock().unwrap() = format!("Port {port} busy");
-            self.write_status_file(false, port);
+            // If the background daemon already owns the port, keep its status intact.
+            let msg = if let Ok(raw) = std::fs::read_to_string(data_dir().join("sync-status.json"))
+                && let Ok(v) = serde_json::from_str::<Value>(&raw)
+                && v.get("listening").and_then(Value::as_bool) == Some(true)
+            {
+                v.get("status")
+                    .and_then(Value::as_str)
+                    .unwrap_or("Sync daemon active")
+                    .to_string()
+            } else {
+                format!("Port {port} busy")
+            };
+            *self.status.lock().unwrap() = msg;
             return;
         };
         *self.status.lock().unwrap() = format!("Ready on port {port}");
@@ -267,12 +279,16 @@ impl SyncHub {
                     let _ = writer.flush();
                     if let Ok(cloned) = writer.try_clone() {
                         let mut peers = self.peers.lock().unwrap();
+                        let was_connected = !peer_id.is_empty() && peers.iter().any(|p| p.device_id == peer_id);
                         if !peer_id.is_empty() {
                             peers.retain(|p| p.device_id != peer_id);
                         }
                         peers.push(Peer { device_id: peer_id.clone(), name: peer_name.clone(), stream: cloned });
                         drop(peers);
                         self.update_status();
+                        if !was_connected {
+                            notify("Dmon Notes", &format!("Phone connected · {peer_name}"));
+                        }
                     }
                     if let Some(inc) = msg.get("snapshot")
                         && inc.is_object()
@@ -349,12 +365,20 @@ impl SyncHub {
         }
 
         if authed {
-            self.peers.lock().unwrap().retain(|p| {
+            let mut peers = self.peers.lock().unwrap();
+            let before = peers.len();
+            peers.retain(|p| {
                 let same_dev = !peer_id.is_empty() && p.device_id == peer_id;
                 let same_addr = p.stream.peer_addr().ok() == writer.peer_addr().ok();
                 !(same_dev && same_addr) && (p.name != peer_name || !same_addr)
             });
+            let still_connected = !peer_id.is_empty() && peers.iter().any(|p| p.device_id == peer_id);
+            let removed = peers.len() < before;
+            drop(peers);
             self.update_status();
+            if removed && !still_connected {
+                notify("Dmon Notes", &format!("Phone disconnected · {peer_name}"));
+            }
         }
     }
 
@@ -406,6 +430,16 @@ impl SyncHub {
             send_http(stream, 404, "Not Found", r#"{"error":"Not found"}"#);
         }
     }
+}
+
+fn notify(title: &str, body: &str) {
+    let t = title.to_string();
+    let b = body.to_string();
+    thread::spawn(move || {
+        let _ = Command::new("notify-send")
+            .args(["-a", "Dmon Notes", "-i", "org.dmon.Notes", "-t", "3500", &t, &b])
+            .status();
+    });
 }
 
 fn send_http(stream: &mut TcpStream, code: u16, status: &str, body: &str) {
