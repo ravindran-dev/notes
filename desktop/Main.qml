@@ -1143,7 +1143,7 @@ ApplicationWindow {
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 20
         radius: 12
-        color: design.elevated
+        color: design.raised
         border.width: 1.5
         border.color: window.toastError ? design.dangerInk : design.accentInk
         implicitHeight: 42

@@ -150,7 +150,7 @@ Dialog {
                     padding: 4
                     background: Rectangle {
                         radius: 10
-                        color: editor.design.elevated
+                        color: editor.design.raised
                         border.width: 1
                         border.color: editor.design.line
                     }
