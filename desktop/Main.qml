@@ -383,11 +383,10 @@ ApplicationWindow {
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 10
-                    Image {
-                        source: "qrc:/branding/dmon-notes.svg"
-                        Layout.preferredWidth: 28
-                        Layout.preferredHeight: 28
-                        fillMode: Image.PreserveAspectFit
+                    DmonLogo {
+                        design: window.designTokens
+                        Layout.preferredWidth: 30
+                        Layout.preferredHeight: 30
                     }
                     Label {
                         text: "Dmon Notes"

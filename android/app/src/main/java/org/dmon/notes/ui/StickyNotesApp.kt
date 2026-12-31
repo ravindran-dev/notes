@@ -8,7 +8,7 @@ import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -28,11 +28,16 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -164,11 +169,7 @@ fun StickyNotesApp(store: NoteStore, syncClient: DuplexSyncClient) {
                         .padding(horizontal = 18.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Image(
-                        painter = painterResource(R.drawable.dmon_notes_icon),
-                        contentDescription = "Dmon Notes",
-                        modifier = Modifier.size(30.dp)
-                    )
+                    DmonNotesLogo(palette = palette, modifier = Modifier.size(32.dp))
                     Spacer(Modifier.width(10.dp))
                     Text(
                         text = "Dmon Notes",
@@ -1199,6 +1200,44 @@ private fun NoteEditorDialog(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun DmonNotesLogo(palette: DmonPalette, modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val sx = size.width / 512f
+        val sy = size.height / 512f
+        val pageFill = if (palette.isLight) Color.White else Color(0xFFF4F6F8)
+        val pageStack = if (palette.isLight) Color(0xFFE1E7ED) else Color(0xFFCFD7E0)
+        val lineFill = if (palette.isLight) Color(0xFFC6CFD8) else Color(0xFFB9C3CE)
+
+        drawRoundRect(palette.bg1, Offset.Zero, Size(512f * sx, 512f * sy), CornerRadius(108f * sx, 108f * sy))
+        drawRoundRect(palette.border, Offset(5f * sx, 5f * sy), Size(502f * sx, 502f * sy), CornerRadius(104f * sx, 104f * sy), style = Stroke(10f * sx))
+        drawRoundRect(palette.surface, Offset(122f * sx, 72f * sy), Size(286f * sx, 366f * sy), CornerRadius(40f * sx, 40f * sy))
+        drawRoundRect(pageStack, Offset(138f * sx, 364f * sy), Size(262f * sx, 62f * sy), CornerRadius(24f * sx, 24f * sy))
+        drawRoundRect(palette.elevated, Offset(126f * sx, 72f * sy), Size(72f * sx, 354f * sy), CornerRadius(34f * sx, 34f * sy))
+        listOf(136f, 196f, 256f, 316f).forEach { ry ->
+            drawLine(palette.border, Offset(118f * sx, ry * sy), Offset(192f * sx, ry * sy), strokeWidth = 14f * sx, cap = StrokeCap.Round)
+        }
+        drawRoundRect(palette.accent, Offset(188f * sx, 74f * sy), Size(10f * sx, 296f * sy), CornerRadius(5f * sx, 5f * sy))
+        drawRoundRect(pageFill, Offset(198f * sx, 72f * sy), Size(208f * sx, 302f * sy), CornerRadius(32f * sx, 32f * sy))
+        drawRect(pageFill, Offset(198f * sx, 72f * sy), Size(36f * sx, 302f * sy))
+        drawRoundRect(palette.surface, Offset(228f * sx, 114f * sy), Size(118f * sx, 12f * sy), CornerRadius(6f * sx, 6f * sy))
+        drawRoundRect(palette.accent, Offset(354f * sx, 114f * sy), Size(24f * sx, 12f * sy), CornerRadius(6f * sx, 6f * sy))
+        listOf(148f, 148f, 134f, 148f, 142f, 148f, 116f, 84f).forEachIndexed { i, w ->
+            drawRoundRect(lineFill, Offset(228f * sx, (148f + i * 24f) * sy), Size(w * sx, 8f * sy), CornerRadius(4f * sx, 4f * sy))
+        }
+        drawRoundRect(palette.surface, Offset(126f * sx, 374f * sy), Size(70f * sx, 56f * sy), CornerRadius(22f * sx, 22f * sy))
+        val ribbon = Path().apply {
+            moveTo(218f * sx, 374f * sy)
+            lineTo(264f * sx, 374f * sy)
+            lineTo(264f * sx, 466f * sy)
+            lineTo(241f * sx, 446f * sy)
+            lineTo(218f * sx, 466f * sy)
+            close()
+        }
+        drawPath(ribbon, palette.accent)
     }
 }
 

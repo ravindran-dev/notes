@@ -16,6 +16,7 @@ qt_add_resources(dmon-notes interface PREFIX / FILES
     desktop/Main.qml
     desktop/DmonButton.qml
     desktop/DmonIcon.qml
+    desktop/DmonLogo.qml
     desktop/DmonField.qml
     desktop/DmonSwitch.qml
     desktop/MiniCalendar.qml
