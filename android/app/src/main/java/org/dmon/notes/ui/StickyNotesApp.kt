@@ -787,20 +787,23 @@ fun StickyNotesApp(store: NoteStore, syncClient: DuplexSyncClient) {
                                                     onClick = { exportJsonLauncher.launch("dmon-notes-backup.json") },
                                                     border = BorderStroke(1.dp, palette.border),
                                                     shape = RoundedCornerShape(12.dp),
+                                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
                                                     modifier = Modifier.weight(1f).height(44.dp)
-                                                ) { Text("Export", fontFamily = JetBrainsMonoFamily, fontSize = 11.5.sp, color = palette.fg) }
+                                                ) { Text("Export", fontFamily = JetBrainsMonoFamily, fontSize = 12.sp, color = palette.fg, maxLines = 1, softWrap = false) }
                                                 OutlinedButton(
                                                     onClick = { importJsonLauncher.launch(arrayOf("application/json")) },
                                                     border = BorderStroke(1.dp, palette.border),
                                                     shape = RoundedCornerShape(12.dp),
+                                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
                                                     modifier = Modifier.weight(1f).height(44.dp)
-                                                ) { Text("Import", fontFamily = JetBrainsMonoFamily, fontSize = 11.5.sp, color = palette.fg) }
+                                                ) { Text("Import", fontFamily = JetBrainsMonoFamily, fontSize = 12.sp, color = palette.fg, maxLines = 1, softWrap = false) }
                                                 OutlinedButton(
                                                     onClick = { exportMdLauncher.launch("dmon-notes.md") },
                                                     border = BorderStroke(1.dp, palette.border),
                                                     shape = RoundedCornerShape(12.dp),
+                                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
                                                     modifier = Modifier.weight(1f).height(44.dp)
-                                                ) { Text("Markdown", fontFamily = JetBrainsMonoFamily, fontSize = 11.5.sp, color = palette.fg) }
+                                                ) { Text("Markdown", fontFamily = JetBrainsMonoFamily, fontSize = 12.sp, color = palette.fg, maxLines = 1, softWrap = false) }
                                             }
                                         }
                                     }
@@ -876,24 +879,44 @@ private fun LiquidBottomDock(
     ) {
         val dockShape = RoundedCornerShape(50)
         val glassBrush = Brush.verticalGradient(
-            listOf(
-                palette.elevated.copy(alpha = if (palette.isLight) 0.90f else 0.78f),
-                palette.bg1.copy(alpha = if (palette.isLight) 0.94f else 0.86f)
-            )
+            if (palette.isLight) {
+                listOf(
+                    Color.White.copy(alpha = 0.36f),
+                    Color.White.copy(alpha = 0.16f)
+                )
+            } else {
+                listOf(
+                    Color.White.copy(alpha = 0.13f),
+                    Color.White.copy(alpha = 0.04f)
+                )
+            }
         )
         val specularBorder = Brush.verticalGradient(
-            listOf(
-                Color.White.copy(alpha = if (palette.isLight) 0.65f else 0.22f),
-                palette.border.copy(alpha = 0.65f),
-                Color.Black.copy(alpha = if (palette.isLight) 0.08f else 0.35f)
-            )
+            if (palette.isLight) {
+                listOf(
+                    Color.White.copy(alpha = 0.78f),
+                    Color.Black.copy(alpha = 0.08f),
+                    Color.White.copy(alpha = 0.38f)
+                )
+            } else {
+                listOf(
+                    Color.White.copy(alpha = 0.34f),
+                    Color.White.copy(alpha = 0.08f),
+                    Color.White.copy(alpha = 0.18f)
+                )
+            }
         )
 
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(64.dp)
-                .shadow(elevation = 16.dp, shape = dockShape, ambientColor = Color.Black.copy(alpha = 0.45f), spotColor = Color.Black.copy(alpha = 0.55f))
+                .shadow(
+                    elevation = 10.dp,
+                    shape = dockShape,
+                    ambientColor = Color.Black.copy(alpha = if (palette.isLight) 0.10f else 0.25f),
+                    spotColor = Color.Black.copy(alpha = if (palette.isLight) 0.12f else 0.30f)
+                )
                 .clip(dockShape)
                 .background(glassBrush)
                 .border(1.dp, specularBorder, dockShape)
@@ -924,7 +947,7 @@ private fun LiquidBottomDock(
                 label = "LiquidPillTravel"
             )
 
-            // Sliding liquid glass selection capsule
+            // Pure transparent liquid glass selection capsule (Hertix style)
             Box(
                 modifier = Modifier
                     .offset(x = pillOffset)
@@ -933,19 +956,33 @@ private fun LiquidBottomDock(
                     .clip(dockShape)
                     .background(
                         Brush.verticalGradient(
-                            listOf(
-                                palette.accent.copy(alpha = if (palette.isLight) 0.24f else 0.18f),
-                                palette.accent.copy(alpha = if (palette.isLight) 0.14f else 0.10f)
-                            )
+                            if (palette.isLight) {
+                                listOf(
+                                    Color.Black.copy(alpha = 0.10f),
+                                    Color.Black.copy(alpha = 0.04f)
+                                )
+                            } else {
+                                listOf(
+                                    Color.White.copy(alpha = 0.22f),
+                                    Color.White.copy(alpha = 0.08f)
+                                )
+                            }
                         )
                     )
                     .border(
-                        0.8.dp,
+                        0.9.dp,
                         Brush.verticalGradient(
-                            listOf(
-                                palette.accent.copy(alpha = 0.55f),
-                                palette.accent.copy(alpha = 0.20f)
-                            )
+                            if (palette.isLight) {
+                                listOf(
+                                    Color.White.copy(alpha = 0.72f),
+                                    Color.Black.copy(alpha = 0.10f)
+                                )
+                            } else {
+                                listOf(
+                                    Color.White.copy(alpha = 0.42f),
+                                    Color.White.copy(alpha = 0.10f)
+                                )
+                            }
                         ),
                         dockShape
                     )
