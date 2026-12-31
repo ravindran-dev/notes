@@ -26,6 +26,7 @@ import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.NetworkInterface
 import java.net.Socket
 import java.util.UUID
 
@@ -155,17 +156,12 @@ class DuplexSyncClient(private val store: NoteStore) {
                     val now = System.currentTimeMillis()
                     if (now - lastProbeAt > 1200L) {
                         lastProbeAt = now
-                        try {
-                            val probe = "DMON_NOTES_DISCOVER".toByteArray(Charsets.UTF_8)
-                            udp.send(
-                                DatagramPacket(
-                                    probe,
-                                    probe.size,
-                                    InetAddress.getByName("255.255.255.255"),
-                                    47822
-                                )
-                            )
-                        } catch (_: Throwable) {
+                        val probe = "DMON_NOTES_DISCOVER".toByteArray(Charsets.UTF_8)
+                        for (target in broadcastTargets()) {
+                            try {
+                                udp.send(DatagramPacket(probe, probe.size, target, 47822))
+                            } catch (_: Throwable) {
+                            }
                         }
                     }
                     try {
@@ -409,6 +405,33 @@ class DuplexSyncClient(private val store: NoteStore) {
                 }
             }
         }
+    }
+
+    /**
+     * Collects 255.255.255.255 plus every active interface's subnet broadcast
+     * (covers phone-as-hotspot interfaces like ap0, swlan0, wlan1, rndis0).
+     */
+    private fun broadcastTargets(): List<InetAddress> {
+        val out = LinkedHashSet<InetAddress>()
+        try {
+            out.add(InetAddress.getByName("255.255.255.255"))
+        } catch (_: Throwable) {
+        }
+        try {
+            val ifaces = NetworkInterface.getNetworkInterfaces()
+            while (ifaces != null && ifaces.hasMoreElements()) {
+                val iface = ifaces.nextElement()
+                if (!iface.isUp || iface.isLoopback) continue
+                for (addr in iface.interfaceAddresses) {
+                    val bcast = addr.broadcast ?: continue
+                    if (bcast.address.size == 4) {
+                        out.add(bcast)
+                    }
+                }
+            }
+        } catch (_: Throwable) {
+        }
+        return out.toList()
     }
 
     private fun closeSocket() {

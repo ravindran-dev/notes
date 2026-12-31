@@ -117,6 +117,11 @@ impl SyncHub {
                 if now - last_beacon > interval {
                     last_beacon = now;
                     let _ = udp.send_to(beacon.as_bytes(), ("255.255.255.255", DISCOVERY_PORT));
+                    // Also unicast directly to default gateway(s): when connected to a phone
+                    // hotspot, the gateway IP IS the phone (bypasses broadcast filtering).
+                    for gw in default_gateways() {
+                        let _ = udp.send_to(beacon.as_bytes(), (gw.as_str(), DISCOVERY_PORT));
+                    }
                 }
                 if let Ok((n, src)) = udp.recv_from(&mut buf)
                     && String::from_utf8_lossy(&buf[..n]).contains("DMON_NOTES_DISCOVER")
@@ -430,6 +435,30 @@ impl SyncHub {
             send_http(stream, 404, "Not Found", r#"{"error":"Not found"}"#);
         }
     }
+}
+
+fn default_gateways() -> Vec<String> {
+    let Ok(text) = std::fs::read_to_string("/proc/net/route") else {
+        return Vec::new();
+    };
+    let mut gws = Vec::new();
+    for line in text.lines().skip(1) {
+        let mut cols = line.split_whitespace();
+        let _iface = cols.next();
+        let dest = cols.next().unwrap_or("");
+        let gw_hex = cols.next().unwrap_or("");
+        if dest != "00000000" || gw_hex.len() != 8 || gw_hex == "00000000" {
+            continue;
+        }
+        if let Ok(raw) = u32::from_str_radix(gw_hex, 16) {
+            let b = raw.to_ne_bytes();
+            let ip = format!("{}.{}.{}.{}", b[0], b[1], b[2], b[3]);
+            if !gws.contains(&ip) {
+                gws.push(ip);
+            }
+        }
+    }
+    gws
 }
 
 fn notify(title: &str, body: &str) {

@@ -40,6 +40,8 @@ class MainActivity : ComponentActivity() {
         connectivityManager = cm
         val request = NetworkRequest.Builder()
             .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+            .addTransportType(NetworkCapabilities.TRANSPORT_CELLULAR)
+            .addTransportType(NetworkCapabilities.TRANSPORT_ETHERNET)
             .build()
         val cb = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
@@ -47,7 +49,8 @@ class MainActivity : ComponentActivity() {
             }
 
             override fun onLost(network: Network) {
-                syncClient.onNetworkLost()
+                // Keep hotspot/alternate links alive; wakeNow re-probes cleanly.
+                syncClient.wakeNow()
             }
         }
         networkCallback = cb
