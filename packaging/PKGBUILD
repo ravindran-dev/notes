@@ -1,22 +1,25 @@
-# Maintainer: Dmon Notes <https://github.com/ravindran-dev/Dmon>
+# Maintainer: Dmon Notes <https://github.com/ravindran-dev/notes>
 pkgname=dmon-notes
-pkgver=0.1.0
+pkgver=0.2.0
 pkgrel=1
-pkgdesc='Sticky notes organized by date and heading with live full-duplex phone sync'
+pkgdesc='Sticky notes organized by date and heading with live full-duplex phone sync (Rust)'
 arch=(x86_64)
 license=(MIT)
-depends=(qt6-base qt6-declarative qt6-svg hicolor-icon-theme)
-makedepends=(cmake ninja)
+depends=(gtk3 cairo hicolor-icon-theme)
+makedepends=(cargo rust)
 options=(!debug)
 
 build() {
   local src="${DMON_NOTES_SRC:-$startdir/..}"
-  cmake -S "$src" -B "$srcdir/build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
-  cmake --build "$srcdir/build" --parallel 4
+  cargo build --release --offline --manifest-path "$src/Cargo.toml" --target-dir "$srcdir/target"
 }
 
 package() {
-  DESTDIR="$pkgdir" cmake --install "$srcdir/build"
-  install -Dm644 "${DMON_NOTES_SRC:-$startdir/..}/branding/dmon-notes.png" \
-    "$pkgdir/usr/share/icons/hicolor/256x256/apps/org.dmon.Notes.png"
+  local src="${DMON_NOTES_SRC:-$startdir/..}"
+  install -Dm755 "$srcdir/target/release/dmon-notes" "$pkgdir/usr/bin/dmon-notes"
+  install -Dm755 "$src/cli/dmon-notes-cli" "$pkgdir/usr/bin/dmon-notes-cli"
+  install -Dm644 "$src/integrations/org.dmon.Notes.desktop" "$pkgdir/usr/share/applications/org.dmon.Notes.desktop"
+  install -Dm644 "$src/branding/dmon-notes.svg" "$pkgdir/usr/share/icons/hicolor/scalable/apps/dmon-notes.svg"
+  install -Dm644 "$src/branding/dmon-notes-256.png" "$pkgdir/usr/share/icons/hicolor/256x256/apps/org.dmon.Notes.png"
+  install -Dm644 "$src/LICENSE" "$pkgdir/usr/share/licenses/dmon-notes/LICENSE"
 }
