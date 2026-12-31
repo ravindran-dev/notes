@@ -502,6 +502,8 @@ impl App {
             }
             let chip_scroll = gtk::ScrolledWindow::new(None::<&gtk::Adjustment>, None::<&gtk::Adjustment>);
             chip_scroll.set_policy(gtk::PolicyType::Automatic, gtk::PolicyType::Never);
+            chip_scroll.set_propagate_natural_width(false);
+            chip_scroll.set_min_content_width(120);
             chip_scroll.add(&chip_bar);
             self.content_box.pack_start(&chip_scroll, false, false, 0);
         }
@@ -640,6 +642,12 @@ impl App {
             for c in checks {
                 let cb = gtk::CheckButton::with_label(&c.text);
                 cb.set_active(c.done);
+                if let Some(lbl) = cb.child().and_then(|w| w.downcast::<gtk::Label>().ok()) {
+                    lbl.set_line_wrap(true);
+                    lbl.set_line_wrap_mode(gtk::pango::WrapMode::WordChar);
+                    lbl.set_max_width_chars(1);
+                    lbl.set_xalign(0.0);
+                }
                 let (app, nid, cid) = (self.clone(), note.id.clone(), c.id.clone());
                 cb.connect_toggled(move |w| {
                     let is_done = w.is_active();
@@ -1198,7 +1206,8 @@ pub fn launch(start_date: Option<String>) {
 
         let window = gtk::ApplicationWindow::new(gtk_app);
         window.set_title("Dmon Notes");
-        window.set_default_size(1060, 740);
+        window.set_default_size(980, 720);
+        window.set_size_request(480, 420);
         window.style_context().add_class("notes-window");
         let _ = window.set_icon_name(Some("org.dmon.Notes"));
 
@@ -1246,6 +1255,7 @@ pub fn launch(start_date: Option<String>) {
         top_bar.set_border_width(14);
         let search_entry = gtk::SearchEntry::new();
         search_entry.set_placeholder_text(Some("Search notes…"));
+        search_entry.set_width_chars(8);
         search_entry.set_hexpand(true);
         let new_btn = btn("+ New note", &["primary"]);
         top_bar.pack_start(&search_entry, true, true, 0);
@@ -1255,6 +1265,8 @@ pub fn launch(start_date: Option<String>) {
         let overlay = gtk::Overlay::new();
         let content_scroll = gtk::ScrolledWindow::new(None::<&gtk::Adjustment>, None::<&gtk::Adjustment>);
         content_scroll.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
+        content_scroll.set_propagate_natural_width(false);
+        content_scroll.set_min_content_width(220);
         content_scroll.set_hexpand(true);
         let content_box = vbox(12);
         content_box.set_hexpand(true);
@@ -1307,7 +1319,7 @@ pub fn launch(start_date: Option<String>) {
             sync_dot,
             sync_label,
             content_box,
-            last_cols: Cell::new(2),
+            last_cols: Cell::new(1),
             toast_bar,
             toast_label,
             undo_btn: undo_btn.clone(),
@@ -1376,15 +1388,22 @@ pub fn launch(start_date: Option<String>) {
             });
         }
 
-        // Responsive 1-col / 2-col layout based on actual window width (never clips on the right!)
+        // Measure the real WINDOW width so GTK3 never clips content or buttons when tiled narrow!
         {
             let weak = Rc::downgrade(&state);
-            content_scroll.connect_size_allocate(move |_, alloc| {
+            window.connect_size_allocate(move |_, alloc| {
                 let Some(app) = weak.upgrade() else { return };
-                let want = if alloc.width() >= 580 { 2 } else { 1 };
+                let want = if alloc.width() >= 900 { 2 } else { 1 };
                 if app.last_cols.get() != want {
                     app.last_cols.set(want);
-                    app.render_content();
+                    glib::idle_add_local_once({
+                        let weak2 = Rc::downgrade(&app);
+                        move || {
+                            if let Some(a) = weak2.upgrade() {
+                                a.render_content();
+                            }
+                        }
+                    });
                 }
             });
         }
