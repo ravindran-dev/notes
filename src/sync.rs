@@ -13,6 +13,7 @@ use std::time::Duration;
 pub const DISCOVERY_PORT: u16 = 47822;
 
 struct Peer {
+    device_id: String,
     name: String,
     stream: TcpStream,
 }
@@ -69,21 +70,21 @@ impl SyncHub {
                         thread::spawn(move || h.handle_client(stream));
                     }
                     Err(ref e) if e.kind() == std::io::ErrorKind::WouldBlock => {
-                        thread::sleep(Duration::from_millis(80));
+                        thread::sleep(Duration::from_millis(20));
                     }
-                    Err(_) => thread::sleep(Duration::from_millis(120)),
+                    Err(_) => thread::sleep(Duration::from_millis(80)),
                 }
             }
         });
 
-        // UDP LAN discovery responder + beacon
+        // UDP LAN discovery responder + fast beacon (1s when idle, 4s when live)
         let hub_udp = self.clone();
         thread::spawn(move || {
             let Ok(udp) = UdpSocket::bind(("0.0.0.0", DISCOVERY_PORT)) else {
                 return;
             };
             let _ = udp.set_broadcast(true);
-            let _ = udp.set_read_timeout(Some(Duration::from_millis(400)));
+            let _ = udp.set_read_timeout(Some(Duration::from_millis(250)));
             let mut last_beacon = 0i64;
             let mut buf = [0u8; 1024];
             while !hub_udp.stop_flag.load(Ordering::SeqCst) {
@@ -100,7 +101,8 @@ impl SyncHub {
                 })
                 .to_string();
                 let now = now_ms();
-                if now - last_beacon > 4000 {
+                let interval = if hub_udp.is_live() { 4000 } else { 1000 };
+                if now - last_beacon > interval {
                     last_beacon = now;
                     let _ = udp.send_to(beacon.as_bytes(), ("255.255.255.255", DISCOVERY_PORT));
                 }
@@ -204,7 +206,7 @@ impl SyncHub {
     }
 
     fn handle_client(self: &Arc<Self>, mut stream: TcpStream) {
-        let _ = stream.set_read_timeout(Some(Duration::from_secs(60)));
+        let _ = stream.set_read_timeout(Some(Duration::from_secs(18)));
         let mut first = [0u8; 1];
         if stream.peek(&mut first).is_err() {
             return;
@@ -221,6 +223,7 @@ impl SyncHub {
         let mut reader = BufReader::new(stream);
         let mut line = String::new();
         let mut authed = false;
+        let mut peer_id = String::new();
         let mut peer_name = String::new();
 
         loop {
@@ -249,6 +252,7 @@ impl SyncHub {
                         break;
                     }
                     authed = true;
+                    peer_id = msg.get("deviceId").and_then(Value::as_str).unwrap_or("").to_string();
                     peer_name = msg.get("deviceName").and_then(Value::as_str).unwrap_or("Android Phone").to_string();
                     let theme_val = self.active_theme.lock().unwrap().clone();
                     let welcome = json!({
@@ -262,7 +266,12 @@ impl SyncHub {
                     let _ = writeln!(writer, "{welcome}");
                     let _ = writer.flush();
                     if let Ok(cloned) = writer.try_clone() {
-                        self.peers.lock().unwrap().push(Peer { name: peer_name.clone(), stream: cloned });
+                        let mut peers = self.peers.lock().unwrap();
+                        if !peer_id.is_empty() {
+                            peers.retain(|p| p.device_id != peer_id);
+                        }
+                        peers.push(Peer { device_id: peer_id.clone(), name: peer_name.clone(), stream: cloned });
+                        drop(peers);
                         self.update_status();
                     }
                     if let Some(inc) = msg.get("snapshot")
@@ -340,7 +349,11 @@ impl SyncHub {
         }
 
         if authed {
-            self.peers.lock().unwrap().retain(|p| p.name != peer_name || p.stream.peer_addr().ok() != writer.peer_addr().ok());
+            self.peers.lock().unwrap().retain(|p| {
+                let same_dev = !peer_id.is_empty() && p.device_id == peer_id;
+                let same_addr = p.stream.peer_addr().ok() == writer.peer_addr().ok();
+                !(same_dev && same_addr) && (p.name != peer_name || !same_addr)
+            });
             self.update_status();
         }
     }

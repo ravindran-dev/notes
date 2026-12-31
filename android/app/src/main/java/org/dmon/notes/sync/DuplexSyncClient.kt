@@ -61,7 +61,11 @@ class DuplexSyncClient(private val store: NoteStore) {
                 addProperty("msgId", UUID.randomUUID().toString())
                 add("note", gson.toJsonTree(note))
             }
-            sendFrame(msg)
+            if (!_state.value.connected && store.autoConnect && store.syncPin.isNotBlank()) {
+                wakeNow()
+            } else {
+                sendFrame(msg)
+            }
         }
         store.onLocalDelete = { id, deletedAt, deletedBy, deletedRev ->
             val msg = JsonObject().apply {
@@ -72,7 +76,11 @@ class DuplexSyncClient(private val store: NoteStore) {
                 addProperty("deletedBy", deletedBy)
                 addProperty("deletedRev", deletedRev)
             }
-            sendFrame(msg)
+            if (!_state.value.connected && store.autoConnect && store.syncPin.isNotBlank()) {
+                wakeNow()
+            } else {
+                sendFrame(msg)
+            }
         }
         store.onLocalHeadings = { headings ->
             val arr = JsonArray().apply { headings.forEach { add(it) } }
@@ -81,11 +89,43 @@ class DuplexSyncClient(private val store: NoteStore) {
                 addProperty("msgId", UUID.randomUUID().toString())
                 add("headings", arr)
             }
-            sendFrame(msg)
+            if (!_state.value.connected && store.autoConnect && store.syncPin.isNotBlank()) {
+                wakeNow()
+            } else {
+                sendFrame(msg)
+            }
         }
     }
 
-    fun startDiscovery() {
+    /**
+     * Immediately wakes discovery and reconnects on Wi-Fi regain or app resume.
+     */
+    fun wakeNow() {
+        if (!store.autoConnect) return
+        if (store.syncHost.isNotBlank() && store.syncPin.isNotBlank()) {
+            if (!_state.value.connected) {
+                connect(store.syncHost, store.syncPort, store.syncPin)
+            }
+            // Always keep discovery warm in the background while disconnected so IP changes roam instantly.
+            if (!_state.value.connected) startDiscovery(continuous = true)
+        } else {
+            startDiscovery(continuous = true)
+        }
+    }
+
+    fun onNetworkLost() {
+        heartbeatJob?.cancel()
+        closeSocket()
+        if (shouldRun) {
+            _state.value = _state.value.copy(
+                connected = false,
+                connecting = false,
+                statusText = "Waiting for Wi-Fi…"
+            )
+        }
+    }
+
+    fun startDiscovery(continuous: Boolean = false) {
         if (discoveryJob?.isActive == true) return
         discoveryJob = scope.launch {
             val found = LinkedHashMap<String, DiscoveredHost>()
@@ -94,40 +134,74 @@ class DuplexSyncClient(private val store: NoteStore) {
                 udp = DatagramSocket(47822).apply {
                     reuseAddress = true
                     broadcast = true
-                    soTimeout = 2500
+                    soTimeout = 1000
                 }
             } catch (_: Throwable) {
-                udp = DatagramSocket().apply {
-                    broadcast = true
-                    soTimeout = 2500
-                }
-            }
-            // Send active discovery probe
-            try {
-                val probe = "DMON_NOTES_DISCOVER".toByteArray(Charsets.UTF_8)
-                udp.send(DatagramPacket(probe, probe.size, InetAddress.getByName("255.255.255.255"), 47822))
-            } catch (_: Throwable) {
-            }
-            val buf = ByteArray(2048)
-            val deadline = System.currentTimeMillis() + 9000
-            while (isActive && System.currentTimeMillis() < deadline) {
                 try {
-                    val packet = DatagramPacket(buf, buf.size)
-                    udp.receive(packet)
-                    val text = String(packet.data, 0, packet.length, Charsets.UTF_8)
-                    val obj = JsonParser.parseString(text).asJsonObject
-                    if (obj.get("app")?.asString == "dmon-notes") {
-                        val host = packet.address.hostAddress ?: continue
-                        val port = obj.get("port")?.asInt ?: 47821
-                        val devId = obj.get("deviceId")?.asString ?: host
-                        val devName = obj.get("deviceName")?.asString ?: "Dmon Desktop"
-                        found[devId] = DiscoveredHost(host, port, devId, devName)
-                        _state.value = _state.value.copy(discovered = found.values.toList())
+                    udp = DatagramSocket().apply {
+                        broadcast = true
+                        soTimeout = 1000
                     }
                 } catch (_: Throwable) {
+                    return@launch
                 }
             }
-            try { udp.close() } catch (_: Throwable) {}
+            val buf = ByteArray(2048)
+            var lastProbeAt = 0L
+            val deadline = if (continuous) Long.MAX_VALUE else System.currentTimeMillis() + 9000L
+            try {
+                while (isActive && System.currentTimeMillis() < deadline) {
+                    if (continuous && _state.value.connected) break
+                    val now = System.currentTimeMillis()
+                    if (now - lastProbeAt > 1200L) {
+                        lastProbeAt = now
+                        try {
+                            val probe = "DMON_NOTES_DISCOVER".toByteArray(Charsets.UTF_8)
+                            udp.send(
+                                DatagramPacket(
+                                    probe,
+                                    probe.size,
+                                    InetAddress.getByName("255.255.255.255"),
+                                    47822
+                                )
+                            )
+                        } catch (_: Throwable) {
+                        }
+                    }
+                    try {
+                        val packet = DatagramPacket(buf, buf.size)
+                        udp.receive(packet)
+                        val text = String(packet.data, 0, packet.length, Charsets.UTF_8)
+                        val obj = JsonParser.parseString(text).asJsonObject
+                        if (obj.get("app")?.asString == "dmon-notes") {
+                            val host = packet.address.hostAddress ?: continue
+                            val port = obj.get("port")?.asInt ?: 47821
+                            val devId = obj.get("deviceId")?.asString ?: host
+                            val devName = obj.get("deviceName")?.asString ?: "Dmon Desktop"
+                            val entry = DiscoveredHost(host, port, devId, devName)
+                            found[devId] = entry
+                            _state.value = _state.value.copy(discovered = found.values.toList())
+
+                            // Auto-roam immediately if we already have a pairing PIN saved
+                            if (store.autoConnect && store.syncPin.isNotBlank() && !_state.value.connected) {
+                                val trusted = store.pairedDeviceId.isEmpty() || store.pairedDeviceId == devId
+                                if (trusted) {
+                                    val ipChanged = store.syncHost != host || store.syncPort != port
+                                    store.syncHost = host
+                                    store.syncPort = port
+                                    if (ipChanged || connectionJob?.isActive != true) {
+                                        connect(host, port, store.syncPin)
+                                    }
+                                    if (continuous) break
+                                }
+                            }
+                        }
+                    } catch (_: Throwable) {
+                    }
+                }
+            } finally {
+                try { udp.close() } catch (_: Throwable) {}
+            }
         }
     }
 
@@ -156,14 +230,21 @@ class DuplexSyncClient(private val store: NoteStore) {
         shouldRun = true
         connectionJob?.cancel()
         connectionJob = scope.launch {
-            var backoffMs = 1500L
+            var backoffMs = 400L
             while (isActive && shouldRun) {
+                val targetHost = store.syncHost.ifBlank { cleanHost }
+                val targetPort = store.syncPort
                 try {
-                    _state.value = _state.value.copy(connecting = true, error = "", statusText = "Connecting to $cleanHost:$resolvedPort…")
+                    _state.value = _state.value.copy(
+                        connecting = true,
+                        error = "",
+                        statusText = "Connecting to $targetHost:$targetPort…"
+                    )
                     val s = Socket()
                     s.tcpNoDelay = true
                     s.keepAlive = true
-                    s.connect(InetSocketAddress(cleanHost, resolvedPort), 5000)
+                    s.soTimeout = 15000
+                    s.connect(InetSocketAddress(targetHost, targetPort), 2500)
                     val w = BufferedWriter(OutputStreamWriter(s.getOutputStream(), Charsets.UTF_8))
                     val r = BufferedReader(InputStreamReader(s.getInputStream(), Charsets.UTF_8))
                     socket = s
@@ -179,12 +260,12 @@ class DuplexSyncClient(private val store: NoteStore) {
                         add("snapshot", store.toJsonObject())
                     }
                     sendFrame(hello)
-                    backoffMs = 1500L
+                    backoffMs = 400L
 
                     heartbeatJob?.cancel()
                     heartbeatJob = scope.launch {
                         while (isActive && s.isConnected && !s.isClosed) {
-                            delay(15000)
+                            delay(5000)
                             sendFrame(JsonObject().apply { addProperty("type", "ping") })
                         }
                     }
@@ -199,9 +280,11 @@ class DuplexSyncClient(private val store: NoteStore) {
                         _state.value = _state.value.copy(
                             connected = false,
                             connecting = false,
-                            statusText = "Reconnecting…",
+                            statusText = "Searching on Wi-Fi…",
                             error = e.message ?: "Connection interrupted"
                         )
+                        // Kick continuous UDP discovery so IP changes reconnect automatically
+                        startDiscovery(continuous = true)
                     }
                 } finally {
                     heartbeatJob?.cancel()
@@ -209,7 +292,7 @@ class DuplexSyncClient(private val store: NoteStore) {
                 }
                 if (shouldRun) {
                     delay(backoffMs)
-                    backoffMs = (backoffMs * 2).coerceAtMost(15000L)
+                    backoffMs = (backoffMs * 2).coerceAtMost(3000L)
                 }
             }
         }
@@ -218,6 +301,7 @@ class DuplexSyncClient(private val store: NoteStore) {
     fun disconnect() {
         shouldRun = false
         store.autoConnect = false
+        discoveryJob?.cancel()
         connectionJob?.cancel()
         heartbeatJob?.cancel()
         closeSocket()
@@ -226,7 +310,7 @@ class DuplexSyncClient(private val store: NoteStore) {
 
     fun requestResync() {
         if (!_state.value.connected) {
-            if (store.syncHost.isNotEmpty() && store.syncPin.isNotEmpty()) connect()
+            wakeNow()
             return
         }
         val msg = JsonObject().apply {
@@ -246,6 +330,11 @@ class DuplexSyncClient(private val store: NoteStore) {
         when (obj.get("type")?.asString) {
             "welcome" -> {
                 val peer = obj.get("deviceName")?.asString ?: "Dmon Desktop"
+                val devId = obj.get("deviceId")?.asString ?: ""
+                if (devId.isNotEmpty()) {
+                    store.pairedDeviceId = devId
+                }
+                discoveryJob?.cancel()
                 obj.getAsJsonObject("snapshot")?.let { snap ->
                     store.mergePayload(store.parseJson(snap))
                 }

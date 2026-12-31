@@ -61,6 +61,10 @@ class NoteStore(context: Context) {
         get() = prefs.getBoolean("autoConnect", true)
         set(value) = prefs.edit().putBoolean("autoConnect", value).apply()
 
+    var pairedDeviceId: String
+        get() = prefs.getString("pairedDeviceId", "") ?: ""
+        set(value) = prefs.edit().putString("pairedDeviceId", value.trim()).apply()
+
     private val _payload = MutableStateFlow(NotesPayload(deviceId = deviceId, deviceName = deviceName))
     val payload: StateFlow<NotesPayload> = _payload.asStateFlow()
 
