@@ -618,9 +618,13 @@ fun StickyNotesApp(store: NoteStore, syncClient: DuplexSyncClient) {
                                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                                 Icon(Icons.Rounded.Sync, contentDescription = null, tint = palette.accentInk, modifier = Modifier.size(22.dp))
                                                 Column(Modifier.weight(1f)) {
-                                                    Text("Full-Duplex Live Sync", fontFamily = JetBrainsMonoFamily, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = palette.fg)
-                                                    Text(syncState.statusText, fontFamily = JetBrainsMonoFamily, fontSize = 11.5.sp, color = if (syncState.connected) palette.accentInk else palette.fg3)
+                                                    Text("Full-Duplex Live Sync", fontFamily = JetBrainsMonoFamily, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = palette.fg, maxLines = 1)
+                                                    Text(syncState.statusText, fontFamily = JetBrainsMonoFamily, fontSize = 11.sp, color = if (syncState.connected) palette.accentInk else palette.fg3, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                                 }
+                                            }
+                                            LaunchedEffect(syncState.connected, syncState.peerName) {
+                                                if (store.syncHost.isNotBlank()) hostInput = store.syncHost
+                                                portInput = store.syncPort.toString()
                                             }
                                             if (syncState.error.isNotBlank()) {
                                                 Text(syncState.error, fontFamily = JetBrainsMonoFamily, fontSize = 11.5.sp, color = palette.errorInk)
@@ -744,15 +748,15 @@ fun StickyNotesApp(store: NoteStore, syncClient: DuplexSyncClient) {
                                                                 }
                                                         ) {
                                                             Row(
-                                                                modifier = Modifier.padding(horizontal = 8.dp),
+                                                                modifier = Modifier.padding(horizontal = 6.dp),
                                                                 verticalAlignment = Alignment.CenterVertically,
-                                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                                                horizontalArrangement = Arrangement.spacedBy(5.dp)
                                                             ) {
-                                                                Box(Modifier.size(10.dp).clip(CircleShape).background(t.accent))
+                                                                Box(Modifier.size(8.dp).clip(CircleShape).background(t.accent))
                                                                 Text(
                                                                     t.id.replaceFirstChar { it.uppercase() },
                                                                     fontFamily = JetBrainsMonoFamily,
-                                                                    fontSize = 11.sp,
+                                                                    fontSize = 10.sp,
                                                                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                                                     color = t.fg,
                                                                     maxLines = 1,
