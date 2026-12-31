@@ -1566,35 +1566,40 @@ private fun NoteEditorDialog(
 @Composable
 private fun DmonNotesLogo(palette: DmonPalette, modifier: Modifier = Modifier) {
     Canvas(modifier = modifier) {
-        val sx = size.width / 512f
-        val sy = size.height / 512f
-        val pageFill = if (palette.isLight) Color.White else Color(0xFFF4F6F8)
-        val pageStack = if (palette.isLight) Color(0xFFE1E7ED) else Color(0xFFCFD7E0)
-        val lineFill = if (palette.isLight) Color(0xFFC6CFD8) else Color(0xFFB9C3CE)
+        val sx = size.width / 420f
+        val sy = size.height / 460f
+        val pageFill = if (palette.isLight) Color.White else Color(0xFFF6F8FA)
+        val pageStack = if (palette.isLight) Color(0xFFD9E1E9) else Color(0xFFCFD7E0)
+        val lineFill = if (palette.isLight) Color(0xFFC2CCD6) else Color(0xFFB3BECA)
+        val spineFill = if (palette.isLight) Color(0xFF2B3440) else palette.elevated
+        val coverFill = if (palette.isLight) Color(0xFF1D242E) else palette.surface
+        val strokeColor = if (palette.isLight) Color(0xFF394452) else palette.border
 
-        drawRoundRect(palette.bg1, Offset.Zero, Size(512f * sx, 512f * sy), CornerRadius(108f * sx, 108f * sy))
-        drawRoundRect(palette.border, Offset(5f * sx, 5f * sy), Size(502f * sx, 502f * sy), CornerRadius(104f * sx, 104f * sy), style = Stroke(10f * sx))
-        drawRoundRect(palette.surface, Offset(122f * sx, 72f * sy), Size(286f * sx, 366f * sy), CornerRadius(40f * sx, 40f * sy))
-        drawRoundRect(pageStack, Offset(138f * sx, 364f * sy), Size(262f * sx, 62f * sy), CornerRadius(24f * sx, 24f * sy))
-        drawRoundRect(palette.elevated, Offset(126f * sx, 72f * sy), Size(72f * sx, 354f * sy), CornerRadius(34f * sx, 34f * sy))
-        listOf(136f, 196f, 256f, 316f).forEach { ry ->
-            drawLine(palette.border, Offset(118f * sx, ry * sy), Offset(192f * sx, ry * sy), strokeWidth = 14f * sx, cap = StrokeCap.Round)
+        // Background-free floating notebook
+        val ox = -46f * sx
+        val oy = -34f * sy
+        drawRoundRect(coverFill, Offset(112f * sx + ox, 58f * sy + oy), Size(298f * sx, 378f * sy), CornerRadius(44f * sx, 44f * sy))
+        drawRoundRect(strokeColor, Offset(112f * sx + ox, 58f * sy + oy), Size(298f * sx, 378f * sy), CornerRadius(44f * sx, 44f * sy), style = Stroke(8f * sx))
+        drawRoundRect(pageStack, Offset(132f * sx + ox, 360f * sy + oy), Size(274f * sx, 64f * sy), CornerRadius(24f * sx, 24f * sy))
+        drawRoundRect(spineFill, Offset(116f * sx + ox, 58f * sy + oy), Size(78f * sx, 374f * sy), CornerRadius(36f * sx, 36f * sy))
+        listOf(130f, 192f, 254f, 316f).forEach { ry ->
+            drawLine(strokeColor, Offset(108f * sx + ox, ry * sy + oy), Offset(192f * sx + ox, ry * sy + oy), strokeWidth = 14f * sx, cap = StrokeCap.Round)
         }
-        drawRoundRect(palette.accent, Offset(188f * sx, 74f * sy), Size(10f * sx, 296f * sy), CornerRadius(5f * sx, 5f * sy))
-        drawRoundRect(pageFill, Offset(198f * sx, 72f * sy), Size(208f * sx, 302f * sy), CornerRadius(32f * sx, 32f * sy))
-        drawRect(pageFill, Offset(198f * sx, 72f * sy), Size(36f * sx, 302f * sy))
-        drawRoundRect(palette.surface, Offset(228f * sx, 114f * sy), Size(118f * sx, 12f * sy), CornerRadius(6f * sx, 6f * sy))
-        drawRoundRect(palette.accent, Offset(354f * sx, 114f * sy), Size(24f * sx, 12f * sy), CornerRadius(6f * sx, 6f * sy))
-        listOf(148f, 148f, 134f, 148f, 142f, 148f, 116f, 84f).forEachIndexed { i, w ->
-            drawRoundRect(lineFill, Offset(228f * sx, (148f + i * 24f) * sy), Size(w * sx, 8f * sy), CornerRadius(4f * sx, 4f * sy))
+        drawRoundRect(palette.accent, Offset(186f * sx + ox, 60f * sy + oy), Size(12f * sx, 306f * sy), CornerRadius(6f * sx, 6f * sy))
+        drawRoundRect(pageFill, Offset(196f * sx + ox, 58f * sy + oy), Size(214f * sx, 314f * sy), CornerRadius(34f * sx, 34f * sy))
+        drawRect(pageFill, Offset(196f * sx + ox, 58f * sy + oy), Size(38f * sx, 314f * sy))
+        drawRoundRect(if (palette.isLight) Color(0xFF181D24) else palette.surface, Offset(228f * sx + ox, 102f * sy + oy), Size(122f * sx, 13f * sy), CornerRadius(6.5f * sx, 6.5f * sy))
+        drawRoundRect(palette.accent, Offset(358f * sx + ox, 102f * sy + oy), Size(26f * sx, 13f * sy), CornerRadius(6.5f * sx, 6.5f * sy))
+        listOf(154f, 154f, 138f, 154f, 146f, 154f, 120f, 88f).forEachIndexed { i, w ->
+            drawRoundRect(lineFill, Offset(228f * sx + ox, (140f + i * 26f) * sy + oy), Size(w * sx, 9f * sy), CornerRadius(4.5f * sx, 4.5f * sy))
         }
-        drawRoundRect(palette.surface, Offset(126f * sx, 374f * sy), Size(70f * sx, 56f * sy), CornerRadius(22f * sx, 22f * sy))
+        drawRoundRect(coverFill, Offset(116f * sx + ox, 372f * sy + oy), Size(78f * sx, 60f * sy), CornerRadius(24f * sx, 24f * sy))
         val ribbon = Path().apply {
-            moveTo(218f * sx, 374f * sy)
-            lineTo(264f * sx, 374f * sy)
-            lineTo(264f * sx, 466f * sy)
-            lineTo(241f * sx, 446f * sy)
-            lineTo(218f * sx, 466f * sy)
+            moveTo(216f * sx + ox, 372f * sy + oy)
+            lineTo(264f * sx + ox, 372f * sy + oy)
+            lineTo(264f * sx + ox, 474f * sy + oy)
+            lineTo(240f * sx + ox, 452f * sy + oy)
+            lineTo(216f * sx + ox, 474f * sy + oy)
             close()
         }
         drawPath(ribbon, palette.accent)

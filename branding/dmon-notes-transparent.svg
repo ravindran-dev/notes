@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Dmon Notes">
+  <title>Dmon Notes</title>
+  <defs>
+    <linearGradient id="spine" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#1E252F"/>
+      <stop offset="45%" stop-color="#313A47"/>
+      <stop offset="85%" stop-color="#222933"/>
+      <stop offset="100%" stop-color="#141920"/>
+    </linearGradient>
+    <linearGradient id="pageFront" x1="0" y1="0" x2="0.15" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="65%" stop-color="#F2F5F8"/>
+      <stop offset="100%" stop-color="#DDE4EC"/>
+    </linearGradient>
+    <linearGradient id="ribbon" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#D4FF73"/>
+      <stop offset="35%" stop-color="#B8F53D"/>
+      <stop offset="100%" stop-color="#8BC41C"/>
+    </linearGradient>
+    <linearGradient id="limeSeam" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#D6FF78"/>
+      <stop offset="100%" stop-color="#96CE24"/>
+    </linearGradient>
+    <filter id="drop" x="-18%" y="-12%" width="136%" height="132%">
+      <feDropShadow dx="0" dy="16" stdDeviation="16" flood-color="#000000" flood-opacity="0.40"/>
+    </filter>
+    <filter id="limeGlow" x="-40%" y="-20%" width="180%" height="150%">
+      <feDropShadow dx="0" dy="6" stdDeviation="10" flood-color="#B8F53D" flood-opacity="0.38"/>
+    </filter>
+  </defs>
+
+  <!-- Pure transparent background: floating stylish Dmon notebook -->
+  <g filter="url(#drop)" transform="translate(256, 256) scale(1.06) translate(-256, -256)">
+    <!-- Back cover -->
+    <rect x="112" y="58" width="298" height="378" rx="44" fill="#1C232C" stroke="#3B4655" stroke-width="4"/>
+
+    <!-- Bottom page stack -->
+    <path d="M154 358 H390 C399 358 406 365 406 374 V412 C406 420 399 426 390 426 H164 C138 426 130 409 130 393 C130 374 139 358 154 358 Z" fill="#CFD8E3"/>
+    <path d="M150 382 H396 M148 397 H394 M152 411 H390" stroke="#8C96A4" stroke-width="3.5" stroke-linecap="round" opacity="0.60"/>
+
+    <!-- Ribbed spine -->
+    <path d="M116 102 C116 76 138 58 164 58 H194 V426 H164 C138 426 116 408 116 382 Z" fill="url(#spine)" stroke="#3B4655" stroke-width="3"/>
+
+    <!-- Sculpted spine binding ribs -->
+    <g>
+      <path d="M108 130 C108 119 125 117 192 117" fill="none" stroke="#4D5968" stroke-width="12" stroke-linecap="round"/>
+      <path d="M108 137 C108 126 125 124 192 124" fill="none" stroke="#090C10" stroke-width="4.5" stroke-linecap="round" opacity="0.65"/>
+
+      <path d="M108 192 C108 181 125 179 192 179" fill="none" stroke="#4D5968" stroke-width="12" stroke-linecap="round"/>
+      <path d="M108 199 C108 188 125 186 192 186" fill="none" stroke="#090C10" stroke-width="4.5" stroke-linecap="round" opacity="0.65"/>
+
+      <path d="M108 254 C108 243 125 241 192 241" fill="none" stroke="#4D5968" stroke-width="12" stroke-linecap="round"/>
+      <path d="M108 261 C108 250 125 248 192 248" fill="none" stroke="#090C10" stroke-width="4.5" stroke-linecap="round" opacity="0.65"/>
+
+      <path d="M108 316 C108 305 125 303 192 303" fill="none" stroke="#4D5968" stroke-width="12" stroke-linecap="round"/>
+      <path d="M108 323 C108 312 125 310 192 310" fill="none" stroke="#090C10" stroke-width="4.5" stroke-linecap="round" opacity="0.65"/>
+    </g>
+
+    <!-- Glowing neon-lime spine seam -->
+    <rect x="186" y="60" width="8" height="306" rx="4" fill="url(#limeSeam)"/>
+
+    <!-- Crisp white front page -->
+    <path d="M194 58 H368 C392 58 412 78 412 102 V334 C412 358 392 372 368 372 H194 Z" fill="url(#pageFront)"/>
+    <rect x="194" y="58" width="12" height="314" fill="#090B0E" opacity="0.06"/>
+    <path d="M194 360 H368 C387 360 403 350 409 335 V343 C403 360 387 372 368 372 H194 Z" fill="#C4CFD9"/>
+
+    <!-- Stylish heading bar + neon accent pill + clean note lines -->
+    <rect x="228" y="102" width="122" height="11" rx="5.5" fill="#181D24" opacity="0.90"/>
+    <rect x="358" y="102" width="24" height="11" rx="5.5" fill="#B8F53D"/>
+
+    <g fill="#B3BECA">
+      <rect x="228" y="138" width="154" height="7.5" rx="3.75"/>
+      <rect x="228" y="164" width="154" height="7.5" rx="3.75"/>
+      <rect x="228" y="190" width="138" height="7.5" rx="3.75"/>
+      <rect x="228" y="216" width="154" height="7.5" rx="3.75"/>
+      <rect x="228" y="242" width="146" height="7.5" rx="3.75"/>
+      <rect x="228" y="268" width="154" height="7.5" rx="3.75"/>
+      <rect x="228" y="294" width="120" height="7.5" rx="3.75"/>
+      <rect x="228" y="320" width="88" height="7.5" rx="3.75"/>
+    </g>
+
+    <!-- Bottom curve wrap -->
+    <path d="M144 372 H194 V390 H160 C145 390 138 398 138 408 C138 417 145 426 164 426 H390 C399 426 406 420 406 412 V421 C406 435 395 444 378 444 H162 C132 444 116 423 116 398 C116 381 128 372 144 372 Z" fill="#181D24" stroke="#36404D" stroke-width="2.5"/>
+
+    <!-- Signature neon-lime bookmark ribbon -->
+    <g filter="url(#limeGlow)">
+      <path d="M216 372 H262 V472 L239 452 L216 472 Z" fill="url(#ribbon)"/>
+      <rect x="216" y="372" width="46" height="10" fill="#0B1003" opacity="0.20"/>
+    </g>
+  </g>
+</svg>
