@@ -1,0 +1,10 @@
+// Optional Waybar snippet to add Sticky Notes directly to your Dmon bar.
+// Dmon Tools already includes the Sticky Notes page and live status row.
+{
+  "custom/dmon-notes": {
+    "format": "󰑮",
+    "tooltip-format": "Sticky Notes",
+    "on-click": "dmon-notes",
+    "on-click-right": "dmon-notes --quick"
+  }
+}

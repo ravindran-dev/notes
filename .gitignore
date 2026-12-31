@@ -1,0 +1,9 @@
+/build/
+/build-pkg/
+/dist/
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+*.pkg.tar.zst
+*.apk

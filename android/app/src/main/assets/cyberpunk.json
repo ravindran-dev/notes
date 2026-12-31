@@ -1,0 +1,31 @@
+{
+  "id": "cyberpunk",
+  "name": "Dmon Cyberpunk",
+  "mode": "dark",
+  "description": "Dmon Linux default. Neon violet, cyan and magenta on deep night.",
+  "glass": 0.82,
+  "icons": "accent",
+  "wallpaper": ["#07050D", "#160F2B", "#2C1760", "#3A0F3A"],
+  "colors": {
+    "bg0": "#0A0812",
+    "bg1": "#110E1C",
+    "surface": "#1A1629",
+    "elevated": "#251F3A",
+    "border": "#352D50",
+    "faint": "#574C7A",
+    "fg": "#F5F3FB",
+    "fg2": "#B0A9C6",
+    "fg3": "#A39CB9",
+    "accent": "#B07CFF",
+    "accent_hover": "#C6A0FF",
+    "on_accent": "#13072B",
+    "success": "#48D597",
+    "warning": "#FFA95C",
+    "error": "#FF5C7A",
+    "info": "#00E5FF",
+    "magenta": "#FF3BB2",
+    "cyan": "#00E5FF",
+    "overlay": "#FFFFFF",
+    "shadow": "#000000"
+  }
+}
